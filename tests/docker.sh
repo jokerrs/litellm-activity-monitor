@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 id="lam-test-$(openssl rand -hex 6)"
 tmp=$(mktemp -d)
 cleanup() {
-    docker rm -fv "$id-pg" >/dev/null 2>&1 || true
+    docker rm -fv "$id-web" "$id-pg" >/dev/null 2>&1 || true
     docker network rm "$id" >/dev/null 2>&1 || true
     docker image rm "$id:web" >/dev/null 2>&1 || true
     rm -rf "$tmp"
@@ -48,3 +48,14 @@ SQL
 docker run --rm --network "$id" --env-file "$tmp/.env" -v "$PWD/tests:/var/www/tests:ro" \
     "$id:web" php /var/www/tests/integration.php
 docker run --rm --network "$id" --env-file "$tmp/.env" "$id:web" php /var/www/src/maintenance.php
+
+docker exec "$id-pg" psql -U postgres -d fixture -v ON_ERROR_STOP=1 \
+    -c "UPDATE public.\"LiteLLM_VerificationToken\" SET token=encode(sha256('fixture-credential'::bytea),'hex')"
+docker run -d --name "$id-web" --network "$id" --env-file "$tmp/.env" \
+    -e LITELLM_URL=http://127.0.0.1:8080 -v "$PWD/tests:/var/www/tests:ro" "$id:web" >/dev/null
+docker exec -d "$id-web" php -S 127.0.0.1:8080 /var/www/tests/identity.php
+for attempt in {1..15}; do
+    if docker exec "$id-web" php -r 'exit(@fsockopen("127.0.0.1",8080) && @fsockopen("127.0.0.1",80) ? 0 : 1);'; then break; fi
+    sleep 1
+done
+docker exec "$id-web" php /var/www/tests/http.php

@@ -21,6 +21,8 @@ check(present(['valid_sessions'=>5,'live'=>0,'last_seen'=>null])==='Not tracked'
 check(present(['valid_sessions'=>1,'live'=>1])==='Active now','Live tab');
 check(present(['valid_sessions'=>1,'live'=>0,'last_seen'=>gmdate('c')])==='Recently active','Recent activity');
 check(present(['valid_sessions'=>1,'live'=>0,'last_seen'=>'2000-01-01T00:00:00Z'])==='Inactive','Old activity');
+[, $end] = period(['range'=>'today'],new DateTimeImmutable('2026-07-01T12:34:56.123456Z'));
+check(str_contains($end,'.123456'),'Subsecond interval boundary');
 check(csvValue(' =1+1')==="' =1+1" && csvValue('demo')==='demo','CSV formulas');
 [$a,$b] = period(['range'=>'yesterday'],new DateTimeImmutable('2026-03-30T12:00:00Z'));
 check(strtotime($b)-strtotime($a)===23*3600,'Yesterday across spring DST');

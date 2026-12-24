@@ -104,7 +104,9 @@ function period(array $input, ?DateTimeImmutable $clock = null): array
     }
     $start = max($floor, $start);
     if ($start >= $end) throw new InvalidArgumentException('Empty range or outside retention');
-    return [$start->format(DATE_ATOM), $end->format(DATE_ATOM)];
+    // PostgreSQL stores microseconds. Truncation drops events from the current second.
+    $format = 'Y-m-d\TH:i:s.uP';
+    return [$start->format($format), $end->format($format)];
 }
 
 function present(array $row): string
