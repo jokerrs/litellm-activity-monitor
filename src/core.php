@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const VERSION = '0.5.0-dev';
+const VERSION = '0.5.0';
 const LIVE_SECONDS = 45;
 
 function envValue(string $key, string $fallback = ''): string
