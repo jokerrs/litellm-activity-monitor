@@ -1,8 +1,4 @@
 -- Disposable PostgreSQL cluster ONLY. Synthetic gateway schema, no live credentials.
-CREATE ROLE lam_bridge NOLOGIN;
-CREATE ROLE lam_app LOGIN;
-CREATE SCHEMA lam_api AUTHORIZATION lam_bridge;
-GRANT USAGE ON SCHEMA lam_api TO lam_app;
 CREATE TABLE "LiteLLM_UserTable"(user_id text primary key,user_email text,user_alias text,user_role text);
 CREATE TABLE "LiteLLM_VerificationToken"(token text primary key,user_id text,team_id text,created_at timestamp,expires timestamp,last_active timestamp,blocked boolean,key_alias text);
 CREATE TABLE "LiteLLM_DeletedVerificationToken"(user_id text,team_id text,created_at timestamp,expires timestamp,last_active timestamp,deleted_at timestamp);
