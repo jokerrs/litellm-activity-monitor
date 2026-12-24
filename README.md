@@ -6,6 +6,8 @@ A self-hosted dashboard for LiteLLM Proxy operators. See which dashboard tabs ha
 
 **0.5.0** · PHP, Apache, PostgreSQL and plain JavaScript. Independent community project. No LiteLLM source, license keys or hosted analytics service are included. This project is not affiliated with BerriAI.
 
+**[Live demo — synthetic data](https://jokerrs.github.io/litellm-activity-monitor/demo/)**
+
 ## What you can see
 
 | View | Source and interpretation |
