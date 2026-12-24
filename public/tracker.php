@@ -27,7 +27,14 @@ $routes = json_decode(file_get_contents(__DIR__.'/../src/routes.json'),true,512,
                 signal: AbortSignal.timeout(8000)
             });
             if (response.status === 401 || response.status === 403) {
-                if (session === id) { current = ''; session = crypto.randomUUID(); }
+                if (session === id) {
+                    current = '';
+                    session = crypto.randomUUID();
+                    busy = false;
+                    last = 0;
+                    retry = Date.now()+15000;
+                }
+                return;
             }
             if (!response.ok || !(await response.json()).ok) throw Error();
         } catch {
