@@ -33,6 +33,9 @@ do {
     try {
         $prune = time() >= $next;
         maintain($prune);
+        if (in_array('--loop',$argv,true) && !touch('/tmp/lam-maintenance.ok')) {
+            throw new RuntimeException('Cannot update worker heartbeat');
+        }
         if ($prune) $next = time()+3600;
     } catch (Throwable $e) {
         fwrite(STDERR,"Monitor cleanup failed. Check database permissions and connectivity.\n");

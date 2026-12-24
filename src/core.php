@@ -1,8 +1,13 @@
 <?php
 declare(strict_types=1);
 
-const VERSION = '0.5.0';
+const VERSION = '0.5.1';
 const LIVE_SECONDS = 45;
+
+function identityUrl(): string
+{
+    return rtrim(envValue('LITELLM_URL'),'/').'/management/v1/users/me';
+}
 
 function envValue(string $key, string $fallback = ''): string
 {

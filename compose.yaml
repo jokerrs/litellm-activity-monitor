@@ -1,6 +1,6 @@
 name: litellm-monitor
 x-runtime: &runtime
-  image: ${MONITOR_IMAGE:-litellm-activity-monitor:local}
+  image: ${MONITOR_IMAGE:-ghcr.io/jokerrs/litellm-activity-monitor:v0.5.1}
   restart: unless-stopped
   security_opt:
     - no-new-privileges:true
@@ -15,7 +15,6 @@ x-runtime: &runtime
 services:
   web:
     <<: *runtime
-    build: .
     env_file: .env
     ports:
       - "127.0.0.1:${LOCAL_PORT:-4081}:80"
@@ -27,6 +26,12 @@ services:
   worker:
     <<: *runtime
     user: www-data
+    healthcheck:
+      test: ["CMD", "php", "-r", "require '/var/www/src/core.php'; exit(VERSION === '0.5.0' || @filemtime('/tmp/lam-maintenance.ok') > time()-150 ? 0 : 1);"]
+      interval: 15s
+      timeout: 5s
+      retries: 2
+      start_period: 10s
     environment:
       PG_HOST: ${PG_HOST:?Set PG_HOST}
       DB_PASSWORD: ${DB_PASSWORD:?Run the installer}
