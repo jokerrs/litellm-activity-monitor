@@ -23,6 +23,7 @@ async function test() {
         assert.equal(rows.length,count);
         assert.equal(rows.reduce((s,v)=>s+v.seconds,0),seconds);
         assert(rows.every(v=>v.actor===actor && !('tab' in v) && routes.includes(v.page)));
+        assert(rows.slice(1).every(v=>v.exited_at), 'Only the latest visit can be open');
         views+=count;
     }
     assert.equal(views,overview.metrics.views);

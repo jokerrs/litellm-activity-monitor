@@ -4,9 +4,18 @@
 
 A self-hosted dashboard for LiteLLM Proxy operators. See which dashboard tabs have reported activity, open an individual timeline, review gateway logins and inspect available audit and model usage records. The application runs beside an existing gateway.
 
-**0.5.0** · PHP, Apache, PostgreSQL and plain JavaScript. Independent community project. No LiteLLM source, license keys or hosted analytics service are included. This project is not affiliated with BerriAI.
+**0.5.1** · PHP, Apache, PostgreSQL and plain JavaScript. Independent community project. No LiteLLM source, license keys or hosted analytics service are included. This project is not affiliated with BerriAI.
 
 **[Live demo — synthetic data](https://jokerrs.github.io/litellm-activity-monitor/demo/)**
+
+[![Overview of the synthetic demo showing presence, session totals and daily page views](docs/screenshots/overview.jpg)](https://jokerrs.github.io/litellm-activity-monitor/demo/)
+
+<details>
+<summary>Users and presence in dark mode</summary>
+
+![Synthetic user directory with current login state, activity and last visited page](docs/screenshots/users.jpg)
+
+</details>
 
 ## What you can see
 
@@ -34,10 +43,10 @@ Date filters include today, yesterday, rolling periods and custom calendar dates
 
 ## Install alongside a gateway
 
-Clone the release you have reviewed.
+Clone the release you have reviewed. The installer pulls the matching [GHCR image](https://github.com/users/jokerrs/packages/container/package/litellm-activity-monitor) for Linux AMD64 or ARM64. Set `MONITOR_MODE=source` in `.env` to build locally. Existing installations should follow the [tag upgrade procedure](docs/operations.md#updates-and-recovery).
 
 ```bash
-git clone --branch v0.5.0 https://github.com/jokerrs/litellm-activity-monitor.git
+git clone --branch v0.5.1 https://github.com/jokerrs/litellm-activity-monitor.git
 cd litellm-activity-monitor
 umask 077
 cp .env.example .env
@@ -51,7 +60,7 @@ bash scripts/install.sh
 curl -fsS http://127.0.0.1:4081/health.php
 ```
 
-The installer checks for naming collisions and required columns, builds the web image, generates a dedicated database password and starts only the monitor web and cleanup services. Its default listener is loopback port 4081. A successful health response checks the database connections. Verify the authenticated UI separately.
+The installer checks for naming collisions and required columns, checks the selected image version, generates a dedicated database password and starts only the monitor web and cleanup services. Its default listener is loopback port 4081. A successful health response checks both databases and the expected rejection of an anonymous identity request. The worker reports successful maintenance cycles separately. Verify the authenticated UI separately.
 
 1. If migrating, follow [the import instructions](docs/operations.md) before collecting new visits.
 2. Include [nginx/monitor.conf](nginx/monitor.conf) in your restricted HTTPS admin server. Adapt the path and port if needed. Keep the same access controls as the dashboard. Replace any existing location for that path.
@@ -71,6 +80,6 @@ Roles are assigned by comma-separated user IDs in the local environment. Gateway
 
 ## Operate and contribute
 
-See [upgrades, backups and recovery](docs/operations.md) and [data boundaries](docs/security.md). To run the synthetic tests, use `node tests/tracker.cjs` (requires PHP and Node.js), `php tests/unit.php` or `bash tests/docker.sh` on a disposable Docker host. The Docker test provisions its own temporary network and PostgreSQL container. Keep real deployments, usernames, cookies, logs and database exports out of issues and pull requests.
+See [upgrades, backups and recovery](docs/operations.md) and [data boundaries](docs/security.md). Report sensitive issues [privately](SECURITY.md). To run the synthetic tests, use `node tests/demo.cjs`, `node tests/tracker.cjs` (requires PHP and Node.js), `php tests/unit.php` or `bash tests/docker.sh` on a disposable Docker host. The Docker test provisions its own temporary network and PostgreSQL container. Keep real deployments, usernames, cookies, logs and database exports out of issues and pull requests.
 
 [MIT license](LICENSE)

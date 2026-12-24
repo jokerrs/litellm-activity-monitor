@@ -27,7 +27,7 @@ function demoProvider(now) {
     for (let d=0; d<90; ++d) {
         for (const [i,p] of people.entries()) {
             const age = d ? d*86400 - ((d*319+i*733)%14400) : [6,22,94,238,5400,10200][i];
-            const seen = now-age*1000, login = seen-3600000;
+            const seen = now-age*1000, login = seen-4500000;
             const expires = login+(i<4?12:2)*3600000;
             credentials.push({...owner(p),at_time:iso(login),expires_at:iso(expires),status:expires>now?'valid':'expired'});
             if ((d+i)%3===0) changes.push({...owner(p),at_time:iso(seen-60000),action:'updated',object_type:'model',fields:'model_name'});
@@ -39,7 +39,7 @@ function demoProvider(now) {
                     const page = paths[(d+i+j*2-k+paths.length)%paths.length];
                     const start = exit-seconds*1000;
                     all.push({...owner(p),tab,page,at_time:iso(start),last_seen:iso(exit),seconds,
-                        exited_at:exit>now-45000?null:iso(exit)});
+                        exited_at:k===0 && exit>now-45000?null:iso(exit)});
                     exit = start;
                 }
             }
