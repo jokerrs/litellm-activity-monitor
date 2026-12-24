@@ -1,0 +1,22 @@
+name: Test
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check shell and browser syntax
+        run: |
+          for file in scripts/*.sh tests/*.sh; do bash -n "$file"; done
+          node --check public/assets/app.js
+      - name: Tracker recovery and role policy
+        run: |
+          node tests/tracker.cjs
+          php tests/unit.php
+      - name: Build PHP and test against disposable PostgreSQL
+        run: bash tests/docker.sh
