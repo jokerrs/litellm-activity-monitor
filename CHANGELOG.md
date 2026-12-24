@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1
+
+- Count the same visits in session summaries and page history across date boundaries.
+- Keep demo history stable across refreshes with a single owner per tab, time-based presence, independent model usage and 90 days of data.
+- Pull versioned GHCR images by default on Linux AMD64 and ARM64. Retain local source builds and document upgrades between Git tags.
+- Check the identity endpoint and worker heartbeat. Restore the previous web and worker image if startup fails. Database migrations are retained.
+- Test registry installation, source upgrades, failed startup recovery and the synthetic demo in CI. Pin workflow actions and document private vulnerability reporting.
+
 ## 0.5.0 — first public release
 
 - Self-hosted PHP/Apache dashboard with PostgreSQL storage and Docker Compose installation.

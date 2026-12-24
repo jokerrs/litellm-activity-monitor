@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run from a reviewed checkout, after git pull --ff-only.
+# Run from a reviewed release checkout. See docs/operations.md.
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
 [[ -n ${DB_PASSWORD:-} ]] || die "Missing monitor password"
@@ -21,7 +21,8 @@ preflight
 migrate
 if ! start_monitor; then
     echo "Restoring the previous application image. Schema changes are retained." >&2
-    docker image tag "$old_tag" litellm-activity-monitor:local
-    start_monitor
+    MONITOR_IMAGE="$old_tag"
+    start_monitor || die "Rollback failed. Check the gateway, configuration and database."
+    echo "Previous image restored. Review the checkout and configuration before recreating services." >&2
     exit 1
 fi

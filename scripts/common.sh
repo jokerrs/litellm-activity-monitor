@@ -12,7 +12,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     key=${BASH_REMATCH[1]}
     value=${BASH_REMATCH[2]}
     case "$key" in
-        PUBLIC_ORIGIN|BASE_PATH|DISPLAY_TIMEZONE|LITELLM_URL|LITELLM_DB|PG_CONTAINER|PG_HOST|GATEWAY_NETWORK|LOCAL_PORT|OWNER_IDS|AUDITOR_IDS|VIEWER_IDS|TRACKING_ENABLED|RETENTION_DAYS|DB_PASSWORD) ;;
+        MONITOR_MODE|MONITOR_IMAGE|PUBLIC_ORIGIN|BASE_PATH|DISPLAY_TIMEZONE|LITELLM_URL|LITELLM_DB|PG_CONTAINER|PG_HOST|GATEWAY_NETWORK|LOCAL_PORT|OWNER_IDS|AUDITOR_IDS|VIEWER_IDS|TRACKING_ENABLED|RETENTION_DAYS|DB_PASSWORD) ;;
         *) die "Unexpected setting $key" ;;
     esac
     [[ -z ${seen[$key]+x} ]] || die "Duplicate setting $key"
@@ -31,7 +31,26 @@ done
 [[ "$RETENTION_DAYS" =~ ^[1-9][0-9]{0,2}$ && "$RETENTION_DAYS" -le 365 ]] || die "Retention must be 1–365 days"
 [[ "$TRACKING_ENABLED" = true || "$TRACKING_ENABLED" = false ]] || die "Set TRACKING_ENABLED to true or false"
 [[ "$OWNER_IDS" =~ ^[a-zA-Z0-9._:@-]+(,[a-zA-Z0-9._:@-]+)*$ ]] || die "Set OWNER_IDS to your LiteLLM user ID"
-unset MONITOR_IMAGE
+# Ignore ambient image overrides. Both services use the same reviewed artifact.
+[[ -n ${seen[MONITOR_MODE]+x} ]] || MONITOR_MODE=registry
+[[ -n ${seen[MONITOR_IMAGE]+x} ]] || MONITOR_IMAGE=
+release=$(sed -n "s/^const VERSION = '\([0-9.]*\)';$/v\1/p" src/core.php)
+[[ "$release" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "Missing release version"
+case "$MONITOR_MODE" in
+    registry)
+        MONITOR_IMAGE=${MONITOR_IMAGE:-ghcr.io/jokerrs/litellm-activity-monitor:$release}
+        [[ "$MONITOR_IMAGE" =~ ^[a-z0-9][a-z0-9._:/-]+(:v[0-9]+\.[0-9]+\.[0-9]+|@sha256:[a-f0-9]{64})$ ]] ||
+            die "Use an image pinned by release tag or digest"
+        [[ "$MONITOR_IMAGE" == *:"$release" || "$MONITOR_IMAGE" == *@sha256:* ]] ||
+            die "MONITOR_IMAGE must match $release"
+        ;;
+    source)
+        [[ -z "$MONITOR_IMAGE" ]] || die "Remove MONITOR_IMAGE in source mode"
+        MONITOR_IMAGE=litellm-activity-monitor:local
+        ;;
+    *) die "Set MONITOR_MODE to registry or source" ;;
+esac
+export MONITOR_IMAGE
 if [[ -z ${seen[DB_PASSWORD]+x} ]]; then unset DB_PASSWORD; fi
 if [[ -n ${DB_PASSWORD:-} ]]; then
     [[ "$DB_PASSWORD" =~ ^[a-f0-9]{64}$ ]] || die "Expected a generated database password"
@@ -48,19 +67,31 @@ preflight() {
     docker network inspect "$GATEWAY_NETWORK" >/dev/null
     pg_sql "$LITELLM_DB" < sql/preflight.sql >/dev/null
     compose config --quiet
-    compose build web
-    compose run --rm --no-deps web php -r 'new DateTimeZone(getenv("DISPLAY_TIMEZONE"));'
+    if [[ "$MONITOR_MODE" = source ]]; then
+        docker build --tag "$MONITOR_IMAGE" .
+    else
+        docker pull "$MONITOR_IMAGE"
+    fi
+    docker run --rm --network none "$MONITOR_IMAGE" php -r '
+        require "/var/www/src/core.php";
+        exit("v".VERSION === $argv[1] ? 0 : 1);
+    ' "$release" || die "Image version does not match the checkout"
+    compose run --rm --no-deps --pull never web php -r 'new DateTimeZone(getenv("DISPLAY_TIMEZONE"));'
 }
 migrate() {
     pg_sql "$LITELLM_DB" < sql/gateway.sql
     pg_sql lam_activity < sql/activity.sql
 }
 start_monitor() {
-    compose up -d --no-build --pull never || return 1
+    compose up -d --no-build --pull never --force-recreate || return 1
     for attempt in {1..25}; do
         if curl -fsS --noproxy '*' --max-time 3 "http://127.0.0.1:$LOCAL_PORT/health.php" 2>/dev/null | grep -q '"status":"ok"' &&
-            compose ps --services --status running | grep -qx worker; then
-            echo "Local database check passed on port $LOCAL_PORT."
+            compose exec -T worker php -r '
+                require "/var/www/src/core.php";
+                // v0.5.0 rollback images predate the heartbeat.
+                exit(VERSION === "0.5.0" || @filemtime("/tmp/lam-maintenance.ok") > time()-150 ? 0 : 1);
+            ' 2>/dev/null; then
+            echo "Database, gateway and worker checks passed on port $LOCAL_PORT."
             return 0
         fi
         sleep 1

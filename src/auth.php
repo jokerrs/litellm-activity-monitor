@@ -24,8 +24,7 @@ function identity(): array
     $valid = queryRows('SELECT lam_api.valid_session(?,?)::int AS ok', [hash('sha256',$token),$uid],true);
     if ((int)$valid[0]['ok'] !== 1) rejectSession();
 
-    $url = rtrim(envValue('LITELLM_URL'),'/').'/management/v1/users/me';
-    $ch = curl_init($url);
+    $ch = curl_init(identityUrl());
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER=>true, CURLOPT_TIMEOUT=>5, CURLOPT_CONNECTTIMEOUT=>2,
         CURLOPT_FOLLOWLOCATION=>false, CURLOPT_PROXY=>'',

@@ -1,5 +1,8 @@
 name: Test
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
@@ -22,3 +25,5 @@ jobs:
           php tests/unit.php
       - name: Build PHP and test against disposable PostgreSQL
         run: bash tests/docker.sh
+      - name: Exercise installer, updater and rollback
+        run: bash tests/deployment.sh

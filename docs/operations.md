@@ -6,6 +6,8 @@ Keep a private copy of `.env` outside the checkout. Restrict its permissions to 
 
 | Setting | Meaning |
 | --- | --- |
+| `MONITOR_MODE` | `registry` (default, including older configurations) pulls the version from the checkout. `source` builds a local image. |
+| `MONITOR_IMAGE` | Optional trusted mirror in registry mode, pinned to the matching tag or SHA-256 digest. Leave unset to follow release tags automatically. Omit in source mode. |
 | `PUBLIC_ORIGIN` | HTTPS scheme and host of the LiteLLM admin site. Include any non-default port. No trailing slash. |
 | `BASE_PATH`, `LOCAL_PORT` | External path prefix and local loopback port. Manually match both in the Nginx snippets. |
 | `LITELLM_URL` | Trusted internal LiteLLM HTTP(S) origin, reachable from the monitor. |
@@ -18,6 +20,12 @@ Keep a private copy of `.env` outside the checkout. Restrict its permissions to 
 | `DB_PASSWORD` | Generated on first installation. Do not edit without rotating the database login at the same time. |
 
 A private preview can use `BASE_PATH=/activity-preview` and port 4081. Replace every `/activity` prefix in your copy of the Nginx examples. Never expose the listener on a public interface. Keep the original admin host restrictions, TLS, upstream configuration and request limits. The application posts to `api/` relative to its external path. The trailing slash on the Nginx proxy target strips that prefix for Apache.
+
+## Health checks
+
+Keep `health.php` local. It queries both databases and calls `/management/v1/users/me` without credentials or redirects. The gateway must respond with HTTP 401 or 403 within two seconds. A timeout, 404, redirect or unexpected success fails readiness. Verify a real authenticated login separately. The worker records a heartbeat after each successful maintenance transaction. A heartbeat older than 150 seconds fails the worker probe. A rollback to 0.5.0 can check only whether the old worker runs.
+
+Session times describe the tab lifetime. Counts and durations use visits that started inside the selected period, matching Page history. Visits spanning midnight are attributed to their start date.
 
 ## Import existing page history
 
@@ -37,7 +45,7 @@ Compare the printed totals with the old database. Check a known account and sele
 
 No tracker is required for login, audit or model reports. Before enabling collection, disclose what is measured, who can access it and when it expires. Configure the web service and your existing UI proxy together.
 
-1. Set `TRACKING_ENABLED=true` and run `docker compose up -d --no-build --force-recreate web` from the repository. Update the worker too if the retention setting changed.
+1. Set `TRACKING_ENABLED=true` and run `bash scripts/compose.sh up -d --pull never --no-build --force-recreate web` from the repository. Update the worker too if the retention setting changed.
 2. Review [the optional snippet](../nginx/track-ui.conf). It requires Nginx's HTTP substitution module. Place it inside the existing proxy location for LiteLLM UI HTML, with the original upstream headers and `proxy_pass`. Remove conflicting legacy script injection. Keep large static assets in their existing location where possible. Do not weaken CSP. If the cookie or policy does not support this integration, leave collection disabled.
 3. Check `nginx -t` before reloading. Reload the browser tab and verify one script is loaded and `POST /activity/api/` succeeds. Open a second test account, navigate between two allowlisted UI pages, then switch tabs and confirm the change in the monitor. To disable, remove the snippet and set the flag back to `false`, then recreate the web service.
 
@@ -45,16 +53,19 @@ A tab sends a signal on entry and roughly every 15 seconds while visible. The co
 
 ## Updates and recovery
 
-Review the change first, especially SQL and proxy settings. Run from the same Git branch you installed. Back up the full cluster according to your normal policy.
+Review the release first, especially SQL and proxy settings. Back up the cluster and keep a private copy of the existing configuration. Check for local edits before switching. These commands also work from the detached checkout created by the install instructions. Replace the example tag with the reviewed target. If using a mirror, update its pin in `.env` to match.
+
+Use `bash scripts/compose.sh` for configuration changes so source builds and registry installs use the same image as the installer. The release tag is the default for direct Compose commands. Avoid deploying the floating `latest` tag.
 
 ```bash
 git status --short
-git pull --ff-only
+target=v0.5.1
+git fetch origin tag "$target" && git switch --detach "refs/tags/$target" || exit 1
 bash scripts/update.sh
 docker compose ps
 curl -fsS http://127.0.0.1:4081/health.php
 ```
 
-The updater saves a private application dump, the gateway bridge schema, and the current environment in `backups/`, then tags the running web image before building. It verifies the local tag matches the running image. If a new web service fails its startup check it attempts to restore the previous image. Database changes are retained. A failed migration requires operator review. A startup check does not validate real user access or Nginx routing. Keep backups private and expire them separately. The monitor never purges gateway tables.
+The updater saves a private application dump, the gateway bridge schema, and the current environment in `backups/`, then tags the running web image before pulling or building its replacement. It verifies the local tag matches the running image. If a new web service fails its startup check it attempts to restore the previous image. The rollback restarts both containers using the backup tag. It leaves the checkout and `.env` in place. Before the next recreation, return to the previous compatible tag and configuration or correct the failed update. Database changes are retained. Review any schema incompatibility and restore from a verified backup if needed. Automatic database restoration could overwrite newer writes. A failed migration requires operator review. A startup check does not validate real user access or Nginx routing. Keep backups private and expire them separately. The monitor never purges gateway tables.
 
 For a manual application rollback, select the printed backup image tag and run `MONITOR_IMAGE=litellm-activity-monitor:backup-YYYYMMDD-HHMMSS docker compose up -d --no-build --pull never`. Restore a compatible configuration if needed. For a legacy cutover, restore the old Nginx locations and original tracker, then resume the original monitor. New records are not copied back. To stop this deployment use `docker compose down` in its checkout. Its PostgreSQL database, schema and roles remain for recovery.

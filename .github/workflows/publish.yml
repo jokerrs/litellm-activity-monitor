@@ -5,46 +5,86 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag (for example v0.5.0)
+        description: Existing release tag (for example v0.5.1)
         required: true
         type: string
 permissions:
   contents: read
+concurrency: publish-monitor-image
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
 jobs:
   verify:
     runs-on: ubuntu-latest
+    outputs:
+      revision: ${{ steps.release.outputs.revision }}
     steps:
+      - name: Validate version
+        run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          ref: refs/tags/${{ env.TAG }}
           persist-credentials: false
-      - name: Validate release tag and run tests
-        env:
-          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      - name: Verify release and run tests
+        id: release
         run: |
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$TAG" = "$(php -r 'require "src/core.php"; echo "v".VERSION;')" ]]
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           node tests/tracker.cjs
+          node tests/demo.cjs
           php tests/unit.php
           bash tests/docker.sh
-  publish:
+  build:
     needs: verify
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-latest}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          ref: ${{ needs.verify.outputs.revision }}
           persist-credentials: false
-      - name: Build and publish versioned image
+      - name: Build and test on the native runner
         env:
-          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.version=$TAG" \
+            --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" -t monitor:test .
+          [[ "$(docker image inspect --format '{{.Architecture}}' monitor:test)" = "$ARCH" ]]
+          docker run --rm monitor:test php -r 'require "/var/www/src/core.php"; echo VERSION;'
+      - name: Push architecture image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$TAG-$ARCH"
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker tag monitor:test "$image"
+          docker push "$image"
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Publish and verify the multi-platform index
+        env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           image="ghcr.io/${GITHUB_REPOSITORY,,}"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker build --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" --label "org.opencontainers.image.version=$TAG" --label "org.opencontainers.image.revision=$(git rev-parse HEAD)" -t "$image:$TAG" .
-          docker push "$image:$TAG"
+          docker buildx imagetools create -t "$image:$TAG" "$image:$TAG-amd64" "$image:$TAG-arm64"
+          docker buildx imagetools inspect --raw "$image:$TAG" |
+            jq -e '[.manifests[].platform | select(.os=="linux") | .architecture] | sort == ["amd64","arm64"]'
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$TAG" ]]; then
+            docker buildx imagetools create -t "$image:latest" "$image:$TAG"
+          fi

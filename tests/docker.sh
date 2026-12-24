@@ -20,7 +20,7 @@ for attempt in {1..45}; do
     if docker exec "$id-pg" pg_isready -h 127.0.0.1 -U postgres -d fixture >/dev/null 2>&1; then break; fi
     sleep 1
 done
-cp -r scripts sql "$tmp/"
+cp -r scripts sql src "$tmp/"
 sed -e "s/^PG_HOST=.*/PG_HOST=$id-pg/" -e "s/^PG_CONTAINER=.*/PG_CONTAINER=$id-pg/" \
     -e 's/^OWNER_IDS=.*/OWNER_IDS=demo/' -e 's/^PUBLIC_ORIGIN=.*/PUBLIC_ORIGIN=https:\/\/demo.example.org/' \
     -e 's/^LITELLM_DB=.*/LITELLM_DB=fixture/' .env.example > "$tmp/.env"
