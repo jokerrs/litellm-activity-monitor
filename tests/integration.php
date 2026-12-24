@@ -12,12 +12,12 @@ track($actor,$input+['event'=>'heartbeat']);
 $range=period(['range'=>'24h']);
 check(count(report('live',$range,null,0,100,null)['rows'])===1,'Live tab');
 $input['page']='/ui/teams/';
+recordEvent('test','demo');
 track($actor,$input+['event'=>'view']);
 track($actor,$input+['event'=>'leave']);
 $range=period(['range'=>'24h']);
 check(count(queryRows('SELECT id FROM page_views'))===2 && !queryRows('SELECT id FROM page_views WHERE exited_at IS NULL'),'Closed pages');
 check(count(report('live',$range,null,0,100,null)['rows'])===0,'Idle after leave');
-recordEvent('test','demo');
 foreach (['overview','users','sessions','pages','visits','logins','audit','usage','health','settings','security'] as $name) {
     $result=report($name,$range,null,0,100,null);
     check(!empty($result['rows']),"No rows in $name");
