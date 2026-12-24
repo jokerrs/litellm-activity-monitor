@@ -1,18 +1,72 @@
 # Activity Monitor for LiteLLM
 
-Independent, self-hosted dashboard for LiteLLM Proxy operators. Inspect dashboard sessions, explore opt-in UI page activity and review available gateway audit and usage data. No hosted analytics service.
+A self-hosted dashboard for LiteLLM Proxy operators. See which dashboard tabs have reported activity, open an individual timeline, review gateway logins and inspect available audit and model usage records. The application runs beside an existing gateway.
 
-**Development preview.** This branch is under construction. It is not a production release.
+**0.5.0 development preview** · PHP, Apache, PostgreSQL and plain JavaScript. Independent community project. No LiteLLM source, license keys or hosted analytics service are included. This project is not affiliated with BerriAI.
 
-## Design
+## What you can see
 
-- PHP and PostgreSQL, with a separate activity database and restricted access to gateway data.
-- Explicit owner, auditor and viewer roles. No access by default.
-- Opt-in page measurements with a route allowlist. No page contents, prompts or full URLs.
-- Per-deployment configuration outside Git. Keep credentials, database dumps and real activity data off GitHub.
+| View | Source and interpretation |
+| --- | --- |
+| Overview | Current active count, visitors, tab sessions, durations, hourly or daily views and top pages |
+| Users | Registered accounts plus retained activity from removed accounts. Select a user to open their timeline. |
+| Live activity | A visible tab reported a signal within 45 seconds and the account has a valid dashboard session. |
+| Sessions and pages | Per-tab history, visit times and estimated duration. Select a session for its page sequence. |
+| Login history | Dashboard credential issuance, expiration, blocking and deletion where recorded. Deletion can have multiple causes. |
+| Audit log | Available gateway changes by actor, with selected field names only |
+| Model usage | Requests, token counts, spend, failures and mean latency by model. Individual results use exact gateway user ID matches only. |
+| Monitor access and health | Recorded monitor opens, denials, exports, data source checks and last cleanup |
 
-This is a community project, not affiliated with or endorsed by BerriAI. It does not include LiteLLM code or provide an Enterprise license.
+Date filters include today, yesterday, rolling periods and custom calendar dates in the configured timezone. The footer shows the effective interval. Search and CSV export operate on the current batch of up to 100 rows. Search filters the display only. The overview lists eight top pages.
 
-## License
+**Page history begins when collection starts.** You can import earlier activity if it was already recorded by a compatible monitor. A prior login cannot reconstruct pages. Browser signals are estimates, can be blocked or forged, and do not prove that a person read a page. Multiple visible windows can overlap.
 
-MIT. See [LICENSE](LICENSE).
+## Before installing
+
+- Use a Linux host with Bash, Docker Compose v2, curl, OpenSSL and access to the gateway's existing Docker network.
+- The installer expects PostgreSQL in a local container on that network, port 5432, with `POSTGRES_USER` authorized to create roles, a database, a schema and functions. The PHP service uses a separate restricted login.
+- Use an HTTPS admin origin, Nginx and a compatible LiteLLM installation serving `/ui/`. The gateway must deliver its dashboard `token` cookie to the monitor path and support `/management/v1/users/me`. See [compatibility and security](docs/security.md) before enabling it.
+- Check your organization's requirements for collecting and retaining user activity. Page collection starts **off**. The gateway controls its own audit, usage and session data. Some features depend on gateway configuration or licensing.
+
+## Install alongside a gateway
+
+Clone the branch or release you have reviewed. During the preview use the feature branch.
+
+```bash
+git clone --branch feat/public-monitor https://github.com/jokerrs/litellm-activity-monitor.git
+cd litellm-activity-monitor
+umask 077
+cp .env.example .env
+chmod 600 .env
+```
+
+Edit `.env` locally. Use plain values without quotes, spaces or shell expressions. Set the real HTTPS origin without a trailing slash, Docker names, gateway database name, timezone and your own **user ID** in `OWNER_IDS`. Find the ID in your existing LiteLLM user details. No master key, license, session token or gateway database password belongs in this file. Keep collection disabled for the first run.
+
+```bash
+bash scripts/install.sh
+curl -fsS http://127.0.0.1:4081/health.php
+```
+
+The installer checks for naming collisions and required columns, builds the web image, generates a dedicated database password and starts only the monitor web and cleanup services. Its default listener is loopback port 4081. A successful health response checks the database connections. Verify the authenticated UI separately.
+
+1. If migrating, follow [the import instructions](docs/operations.md) before collecting new visits.
+2. Include [nginx/monitor.conf](nginx/monitor.conf) in your restricted HTTPS admin server. Adapt the path and port if needed. Keep the same access controls as the dashboard. Replace any existing location for that path.
+3. Run `nginx -t` and reload Nginx if validation passes. Sign in to LiteLLM, then open `/activity/` on that origin. Check that an unlisted account cannot view data.
+4. To enable optional page analytics, review [the collection setup](docs/operations.md#enable-page-analytics). No change to LiteLLM's image or JavaScript bundles is required.
+
+## Access
+
+| Local role | Allowed reports |
+| --- | --- |
+| Viewer | Aggregate overview only, no CSV |
+| Auditor | All reports and batch exports except settings and individual key aliases |
+| Owner | All reports, current key aliases and read-only settings |
+| Unlisted | No reports or exports |
+
+Roles are assigned by comma-separated user IDs in the local environment. Gateway administrators receive no automatic monitor rights. Authorized dashboard users can send their own page events when enabled. Browser code has no role in assigning permissions.
+
+## Operate and contribute
+
+See [upgrades, backups and recovery](docs/operations.md) and [data boundaries](docs/security.md). To run the synthetic tests, use `php tests/unit.php` or `bash tests/docker.sh` on a disposable Docker host. The Docker test provisions its own temporary network and PostgreSQL container. Keep real deployments, usernames, cookies, logs and database exports out of issues and pull requests.
+
+[MIT license](LICENSE)
