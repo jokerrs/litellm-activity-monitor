@@ -16,7 +16,7 @@ const hints = {
     overview:'Presence is live. Page counts and durations use the selected period.',
     users:'Select a user for their timeline. Presence, last seen and login state reflect the latest data.',
     live:'A visible tab reported activity within 45 seconds and the user has a valid dashboard session.',
-    sessions:'Visible tab sessions overlapping this period. Open a session to see its visits within the date range.',
+    sessions:'Sessions with visits starting in this period. Counts and durations include only those visits.',
     visits:'Visits that started during this period. An empty exit time indicates a view that has not closed yet.',
     pages:'Only allowlisted paths are counted. Time is estimated from visible tabs.',
     usage:'Gateway totals by model. User profiles include only records explicitly attributed to that user ID.',
