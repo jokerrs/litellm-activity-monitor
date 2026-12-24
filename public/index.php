@@ -11,8 +11,8 @@ header('X-Content-Type-Options: nosniff');
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Activity Monitor for LiteLLM</title>
-<link rel="stylesheet" href="./assets/style.css?v=050">
-<script src="./assets/app.js?v=050" defer></script>
+<link rel="stylesheet" href="./assets/style.css?v=051">
+<script src="./assets/app.js?v=051" defer></script>
 </head>
 <body>
 <aside>

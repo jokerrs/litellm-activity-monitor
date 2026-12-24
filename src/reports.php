@@ -108,10 +108,9 @@ function report(string $page, array $period, ?string $uid, int $offset, int $lim
     } elseif ($page==='sessions') {
         $rows = queryRows("SELECT s.user_id AS actor,s.started_at AS at_time,s.last_seen,s.ended_at,
             count(p.id) AS views,coalesce(sum(p.duration_seconds),0) AS seconds,s.session_id::text AS tab
-            FROM sessions s LEFT JOIN page_views p USING(session_id)
-            WHERE s.started_at<? AND s.last_seen>=?".$where."
-            GROUP BY s.session_id ORDER BY s.started_at DESC,s.session_id".$cap,
-            [$period[1],$period[0],...($uid===null?[]:[$uid])]);
+            FROM sessions s JOIN page_views p USING(session_id)
+            WHERE p.entered_at>=? AND p.entered_at<?".$where."
+            GROUP BY s.session_id ORDER BY s.started_at DESC,s.session_id".$cap,$args);
     } elseif ($page==='pages') {
         $rows = queryRows("SELECT p.page_path AS page,count(*) AS views,count(DISTINCT s.user_id) AS visitors,
             sum(p.duration_seconds) AS seconds,round(avg(p.duration_seconds)) AS average_seconds
