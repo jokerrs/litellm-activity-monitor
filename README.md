@@ -1,5 +1,7 @@
 # Activity Monitor for LiteLLM
 
+[![Tests](https://github.com/jokerrs/litellm-activity-monitor/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/jokerrs/litellm-activity-monitor/actions/workflows/test.yml) [![Release](https://img.shields.io/github/v/release/jokerrs/litellm-activity-monitor)](https://github.com/jokerrs/litellm-activity-monitor/releases/latest) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A self-hosted dashboard for LiteLLM Proxy operators. See which dashboard tabs have reported activity, open an individual timeline, review gateway logins and inspect available audit and model usage records. The application runs beside an existing gateway.
 
 **0.5.0** · PHP, Apache, PostgreSQL and plain JavaScript. Independent community project. No LiteLLM source, license keys or hosted analytics service are included. This project is not affiliated with BerriAI.
