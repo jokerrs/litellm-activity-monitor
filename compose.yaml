@@ -1,0 +1,38 @@
+name: litellm-monitor
+x-runtime: &runtime
+  image: ${MONITOR_IMAGE:-litellm-activity-monitor:local}
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  mem_limit: 256m
+  networks: [gateway]
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  web:
+    <<: *runtime
+    build: .
+    env_file: .env
+    ports:
+      - "127.0.0.1:${LOCAL_PORT:-4081}:80"
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://localhost/health.php') === false ? 1 : 0);"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+  worker:
+    <<: *runtime
+    user: www-data
+    environment:
+      PG_HOST: ${PG_HOST:?Set PG_HOST}
+      DB_PASSWORD: ${DB_PASSWORD:?Run the installer}
+      RETENTION_DAYS: ${RETENTION_DAYS:-90}
+    command: ["php","/var/www/src/maintenance.php","--loop"]
+networks:
+  gateway:
+    external: true
+    name: ${GATEWAY_NETWORK:?Set GATEWAY_NETWORK}
