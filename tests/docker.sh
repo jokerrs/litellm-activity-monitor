@@ -59,3 +59,19 @@ for attempt in {1..15}; do
     sleep 1
 done
 docker exec "$id-web" php /var/www/tests/http.php
+
+for role in auditor viewer none; do
+    docker rm -f "$id-web" >/dev/null
+    auditor=; viewer=
+    if [[ $role = auditor ]]; then auditor=demo; fi
+    if [[ $role = viewer ]]; then viewer=demo; fi
+    docker run -d --name "$id-web" --network "$id" --env-file "$tmp/.env" \
+        -e OWNER_IDS= -e AUDITOR_IDS="$auditor" -e VIEWER_IDS="$viewer" \
+        -e LITELLM_URL=http://127.0.0.1:8080 -v "$PWD/tests:/var/www/tests:ro" "$id:web" >/dev/null
+    docker exec -d "$id-web" php -S 127.0.0.1:8080 /var/www/tests/identity.php
+    for attempt in {1..15}; do
+        if docker exec "$id-web" php -r 'exit(@fsockopen("127.0.0.1",8080) && @fsockopen("127.0.0.1",80) ? 0 : 1);'; then break; fi
+        sleep 1
+    done
+    docker exec "$id-web" php /var/www/tests/http.php "$role"
+done
